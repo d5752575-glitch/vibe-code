@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>¡VERBOS! — Spanish Verb Trainer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide icons via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+    <style>
+      html, body, #root { height: 100%; margin: 0; padding: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="text/babel" data-presets="react">
+      const { useState, useEffect, useRef } = React;
+
+      // ── Lucide icon shims ──────────────────────────────────────────────────────
+      const Icon = ({ name, className }) => {
+        const ref = useRef(null);
+        useEffect(() => {
+          if (ref.current && window.lucide) {
+            ref.current.innerHTML = '';
+            const svg = lucide.createElement(lucide[name]);
+            if (svg) {
+              if (className) svg.setAttribute('class', className);
+              ref.current.appendChild(svg);
+            }
+          }
+        }, [name, className]);
+        return <span ref={ref} style={{ display: 'inline-flex', alignItems: 'center' }} />;
+      };
+      const Trophy   = ({ className }) => <Icon name="Trophy"   className={className} />;
+      const Zap      = ({ className }) => <Icon name="Zap"      className={className} />;
+      const Settings = ({ className }) => <Icon name="Settings" className={className} />;
+      const Play     = ({ className }) => <Icon name="Play"     className={className} />;
+      const RotateCcw= ({ className }) => <Icon name="RotateCcw" className={className} />;
+      const X        = ({ className }) => <Icon name="X"        className={className} />;
+
+      // ── Data ──────────────────────────────────────────────────────────────────
+      const VERBS_DATABASE = {
+        ser: {
+          infinitive: 'ser', meaning: 'быть (сущность)', type: 'irregular',
+          presente:   ['soy','eres','es','somos','sois','son'],
+          preterito:  ['fui','fuiste','fue','fuimos','fuisteis','fueron'],
+          imperfecto: ['era','eras','era','éramos','erais','eran'],
+          futuro:     ['seré','serás','será','seremos','seréis','serán']
+        },
+        estar: {
+          infinitive: 'estar', meaning: 'быть (состояние)', type: 'irregular',
+          presente:   ['estoy','estás','está','estamos','estáis','están'],
+          preterito:  ['estuve','estuviste','estuvo','estuvimos','estuvisteis','estuvieron'],
+          imperfecto: ['estaba','estabas','estaba','estábamos','estabais','estaban'],
+          futuro:     ['estaré','estarás','estará','estaremos','estaréis','estarán']
+        },
+        tener: {
+          infinitive: 'tener', meaning: 'иметь', type: 'irregular',
+          presente:   ['tengo','tienes','tiene','tenemos','tenéis','tienen'],
+          preterito:  ['tuve','tuviste','tuvo','tuvimos','tuvisteis','tuvieron'],
+          imperfecto: ['tenía','tenías','tenía','teníamos','teníais','tenían'],
+          futuro:     ['tendré','tendrás','tendrá','tendremos','tendréis','tendrán']
+        },
+        hacer: {
+          infinitive: 'hacer', meaning: 'делать', type: 'irregular',
+          presente:   ['hago','haces','hace','hacemos','hacéis','hacen'],
+          preterito:  ['hice','hiciste','hizo','hicimos','hicisteis','hicieron'],
+          imperfecto: ['hacía','hacías','hacía','hacíamos','hacíais','hacían'],
+          futuro:     ['haré','harás','hará','haremos','haréis','harán']
+        },
+        ir: {
+          infinitive: 'ir', meaning: 'идти', type: 'irregular',
+          presente:   ['voy','vas','va','vamos','vais','van'],
+          preterito:  ['fui','fuiste','fue','fuimos','fuisteis','fueron'],
+          imperfecto: ['iba','ibas','iba','íbamos','ibais','iban'],
+          futuro:     ['iré','irás','irá','iremos','iréis','irán']
+        },
+        poder: {
+          infinitive: 'poder', meaning: 'мочь', type: 'irregular',
+          presente:   ['puedo','puedes','puede','podemos','podéis','pueden'],
+          preterito:  ['pude','pudiste','pudo','pudimos','pudisteis','pudieron'],
+          imperfecto: ['podía','podías','podía','podíamos','podíais','podían'],
+          futuro:     ['podré','podrás','podrá','podremos','podréis','podrán']
+        },
+        decir: {
+          infinitive: 'decir', meaning: 'говорить', type: 'irregular',
+          presente:   ['digo','dices','dice','decimos','decís','dicen'],
+          preterito:  ['dije','dijiste','dijo','dijimos','dijisteis','dijeron'],
+          imperfecto: ['decía','decías','decía','decíamos','decíais','decían'],
+          futuro:     ['diré','dirás','dirá','diremos','diréis','dirán']
+        },
+        dar: {
+          infinitive: 'dar', meaning: 'давать', type: 'irregular',
+          presente:   ['doy','das','da','damos','dais','dan'],
+          preterito:  ['di','diste','dio','dimos','disteis','dieron'],
+          imperfecto: ['daba','dabas','daba','dábamos','dabais','daban'],
+          futuro:     ['daré','darás','dará','daremos','daréis','darán']
+        },
+        ver: {
+          infinitive: 'ver', meaning: 'видеть', type: 'irregular',
+          presente:   ['veo','ves','ve','vemos','veis','ven'],
+          preterito:  ['vi','viste','vio','vimos','visteis','vieron'],
+          imperfecto: ['veía','veías','veía','veíamos','veíais','veían'],
+          futuro:     ['veré','verás','verá','veremos','veréis','verán']
+        },
+        saber: {
+          infinitive: 'saber', meaning: 'знать', type: 'irregular',
+          presente:   ['sé','sabes','sabe','sabemos','sabéis','saben'],
+          preterito:  ['supe','supiste','supo','supimos','supisteis','supieron'],
+          imperfecto: ['sabía','sabías','sabía','sabíamos','sabíais','sabían'],
+          futuro:     ['sabré','sabrás','sabrá','sabremos','sabréis','sabrán']
+        },
+        querer: {
+          infinitive: 'querer', meaning: 'хотеть', type: 'irregular',
+          presente:   ['quiero','quieres','quiere','queremos','queréis','quieren'],
+          preterito:  ['quise','quisiste','quiso','quisimos','quisisteis','quisieron'],
+          imperfecto: ['quería','querías','quería','queríamos','queríais','querían'],
+          futuro:     ['querré','querrás','querrá','querremos','querréis','querrán']
+        },
+        venir: {
+          infinitive: 'venir', meaning: 'приходить', type: 'irregular',
+          presente:   ['vengo','vienes','viene','venimos','venís','vienen'],
+          preterito:  ['vine','viniste','vino','vinimos','vinisteis','vinieron'],
+          imperfecto: ['venía','venías','venía','veníamos','veníais','venían'],
+          futuro:     ['vendré','vendrás','vendrá','vendremos','vendréis','vendrán']
+        },
+        poner: {
+          infinitive: 'poner', meaning: 'класть', type: 'irregular',
+          presente:   ['pongo','pones','pone','ponemos','ponéis','ponen'],
+          preterito:  ['puse','pusiste','puso','pusimos','pusisteis','pusieron'],
+          imperfecto: ['ponía','ponías','ponía','poníamos','poníais','ponían'],
+          futuro:     ['pondré','pondrás','pondrá','pondremos','pondréis','pondrán']
+        },
+        salir: {
+          infinitive: 'salir', meaning: 'выходить', type: 'irregular',
+          presente:   ['salgo','sales','sale','salimos','salís','salen'],
+          preterito:  ['salí','saliste','salió','salimos','salisteis','salieron'],
+          imperfecto: ['salía','salías','salía','salíamos','salíais','salían'],
+          futuro:     ['saldré','saldrás','saldrá','saldremos','saldréis','saldrán']
+        },
+        traer: {
+          infinitive: 'traer', meaning: 'приносить', type: 'irregular',
+          presente:   ['traigo','traes','trae','traemos','traéis','traen'],
+          preterito:  ['traje','trajiste','trajo','trajimos','trajisteis','trajeron'],
+          imperfecto: ['traía','traías','traía','traíamos','traíais','traían'],
+          futuro:     ['traeré','traerás','traerá','traeremos','traeréis','traerán']
+        },
+        hablar: {
+          infinitive: 'hablar', meaning: 'говорить', type: 'regular',
+          presente:   ['hablo','hablas','habla','hablamos','habláis','hablan'],
+          preterito:  ['hablé','hablaste','habló','hablamos','hablasteis','hablaron'],
+          imperfecto: ['hablaba','hablabas','hablaba','hablábamos','hablabais','hablaban'],
+          futuro:     ['hablaré','hablarás','hablará','hablaremos','hablaréis','hablarán']
+        },
+        comer: {
+          infinitive: 'comer', meaning: 'есть', type: 'regular',
+          presente:   ['como','comes','come','comemos','coméis','comen'],
+          preterito:  ['comí','comiste','comió','comimos','comisteis','comieron'],
+          imperfecto: ['comía','comías','comía','comíamos','comíais','comían'],
+          futuro:     ['comeré','comerás','comerá','comeremos','comeréis','comerán']
+        },
+        vivir: {
+          infinitive: 'vivir', meaning: 'жить', type: 'regular',
+          presente:   ['vivo','vives','vive','vivimos','vivís','viven'],
+          preterito:  ['viví','viviste','vivió','vivimos','vivisteis','vivieron'],
+          imperfecto: ['vivía','vivías','vivía','vivíamos','vivíais','vivían'],
+          futuro:     ['viviré','vivirás','vivirá','viviremos','viviréis','vivirán']
+        },
+        trabajar: {
+          infinitive: 'trabajar', meaning: 'работать', type: 'regular',
+          presente:   ['trabajo','trabajas','trabaja','trabajamos','trabajáis','trabajan'],
+          preterito:  ['trabajé','trabajaste','trabajó','trabajamos','trabajasteis','trabajaron'],
+          imperfecto: ['trabajaba','trabajabas','trabajaba','trabajábamos','trabajabais','trabajaban'],
+          futuro:     ['trabajaré','trabajarás','trabajará','trabajaremos','trabajaréis','trabajarán']
+        },
+        estudiar: {
+          infinitive: 'estudiar', meaning: 'учиться', type: 'regular',
+          presente:   ['estudio','estudias','estudia','estudiamos','estudiáis','estudian'],
+          preterito:  ['estudié','estudiaste','estudió','estudiamos','estudiasteis','estudiaron'],
+          imperfecto: ['estudiaba','estudiabas','estudiaba','estudiábamos','estudiabais','estudiaban'],
+          futuro:     ['estudiaré','estudiarás','estudiará','estudiaremos','estudiaréis','estudiarán']
+        }
+      };
+
+      const PERSONS = ['yo','tú','él/ella','nosotros','vosotros','ellos/ellas'];
+      const TENSES  = { presente:'Presente', preterito:'Pretérito', imperfecto:'Imperfecto', futuro:'Futuro' };
+      const BUTTON_COLORS = [
+        'bg-red-500 hover:bg-red-600 active:bg-red-700',
+        'bg-blue-500 hover:bg-blue-600 active:bg-blue-700',
+        'bg-yellow-500 hover:bg-yellow-600 active:bg-yellow-700',
+        'bg-green-500 hover:bg-green-600 active:bg-green-700'
+      ];
+
+      const getExampleSentence = (verb, person) => {
+        const sentences = {
+          ser:   { yo:'Yo ___ estudiante de español','tú':'Tú ___ muy inteligente','él/ella':'Él ___ mi mejor amigo','nosotros':'Nosotros ___ de España','vosotros':'Vosotros ___ muy simpáticos','ellos/ellas':'Ellas ___ profesoras' },
+          estar: { yo:'Yo ___ en casa ahora','tú':'¿Tú ___ cansado?','él/ella':'Ella ___ muy feliz','nosotros':'Nosotros ___ en Madrid','vosotros':'Vosotros ___ preparados','ellos/ellas':'Ellos ___ contentos' },
+          tener: { yo:'Yo ___ un perro','tú':'Tú ___ razón','él/ella':'Él ___ 25 años','nosotros':'Nosotros ___ hambre','vosotros':'Vosotros ___ suerte','ellos/ellas':'Ellos ___ mucho dinero' },
+          hacer: { yo:'Yo ___ mi tarea','tú':'¿Qué ___ tú?','él/ella':'Ella ___ ejercicio','nosotros':'Nosotros ___ la comida','vosotros':'Vosotros ___ ruido','ellos/ellas':'Ellos ___ todo bien' },
+          ir:    { yo:'Yo ___ al cine','tú':'Tú ___ a la playa','él/ella':'Él ___ al trabajo','nosotros':'Nosotros ___ de compras','vosotros':'Vosotros ___ juntos','ellos/ellas':'Ellas ___ a casa' }
+        };
+        const defaults = {
+          yo:`Yo ___ (${verb})`,'tú':`Tú ___ (${verb})`,'él/ella':`Él/Ella ___ (${verb})`,
+          nosotros:`Nosotros ___ (${verb})`,vosotros:`Vosotros ___ (${verb})`,'ellos/ellas':`Ellos/Ellas ___ (${verb})`
+        };
+        return sentences[verb]?.[person] || defaults[person];
+      };
+
+      // ── Main App ──────────────────────────────────────────────────────────────
+      const SpanishVerbApp = () => {
+        const [screen, setScreen]   = useState('menu');
+        const [settings, setSettings] = useState({
+          mode: 'quick', tenses: ['presente','preterito','imperfecto','futuro'],
+          verbType: 'all', timerEnabled: true
+        });
+        const [gameState, setGameState] = useState({
+          currentQuestion: 0, score: 0, correctAnswers: 0, wrongAnswers: 0,
+          questions: [], timeLeft: 30, answered: false, selectedAnswer: null, startTime: null
+        });
+        const [stats, setStats]   = useState({ wrongVerbs: [] });
+        const [error, setError]   = useState('');
+        const timerRef = useRef(null);
+
+        const generateQuestions = (count, currentSettings) => {
+          const cfg = currentSettings || settings;
+          const verbs = Object.values(VERBS_DATABASE).filter(v => {
+            if (cfg.verbType === 'regular')   return v.type === 'regular';
+            if (cfg.verbType === 'irregular') return v.type === 'irregular';
+            return true;
+          });
+          const questions = [], used = new Set();
+          for (let i = 0; i < count; i++) {
+            let attempts = 0, key, verb, tense, personIndex;
+            do {
+              verb        = verbs[Math.floor(Math.random() * verbs.length)];
+              tense       = cfg.tenses[Math.floor(Math.random() * cfg.tenses.length)];
+              personIndex = Math.floor(Math.random() * 6);
+              key         = `${verb.infinitive}-${tense}-${personIndex}`;
+              attempts++;
+            } while (used.has(key) && attempts < 100);
+            if (attempts >= 100) break;
+            used.add(key);
+            const correct  = verb[tense][personIndex];
+            const wrongs   = [...verb[tense].filter((_, idx) => idx !== personIndex)]
+                               .sort(() => Math.random() - 0.5).slice(0, 3);
+            const answers  = [correct, ...wrongs].sort(() => Math.random() - 0.5);
+            questions.push({
+              verb: verb.infinitive, meaning: verb.meaning, tense,
+              person: PERSONS[personIndex], personIndex,
+              correctAnswer: correct, answers,
+              sentence: getExampleSentence(verb.infinitive, PERSONS[personIndex])
+            });
+          }
+          return questions;
+        };
+
+        const startGame = (mode, currentSettings) => {
+          const cfg = currentSettings || settings;
+          if (cfg.tenses.length === 0) {
+            setError('Выберите хотя бы одно время глагола');
+            setScreen('settings');
+            return;
+          }
+          const count     = mode === 'quick' ? 10 : mode === 'full' ? 50 : 20;
+          const questions = generateQuestions(count, cfg);
+          if (questions.length === 0) { setError('Не удалось сгенерировать вопросы.'); return; }
+          setError('');
+          setGameState({
+            currentQuestion: 0, score: 0, correctAnswers: 0, wrongAnswers: 0,
+            questions, timeLeft: 30, answered: false, selectedAnswer: null, startTime: Date.now()
+          });
+          setStats({ wrongVerbs: [] });
+          setScreen('game');
+        };
+
+        // Timer tick
+        useEffect(() => {
+          if (screen === 'game' && !gameState.answered && settings.timerEnabled && gameState.questions.length > 0) {
+            if (gameState.timeLeft > 0) {
+              timerRef.current = setTimeout(() =>
+                setGameState(p => ({ ...p, timeLeft: Math.max(0, p.timeLeft - 0.1) })), 100);
+            } else {
+              const q = gameState.questions[gameState.currentQuestion];
+              if (q) {
+                setStats(s => ({ ...s, wrongVerbs: [...s.wrongVerbs, q.verb] }));
+                setGameState(p => ({ ...p, answered: true, selectedAnswer: null, wrongAnswers: p.wrongAnswers + 1 }));
+              }
+            }
+          }
+          return () => { if (timerRef.current) clearTimeout(timerRef.current); };
+        }, [gameState.timeLeft, gameState.answered, screen, settings.timerEnabled, gameState.questions.length, gameState.currentQuestion]);
+
+        const handleAnswer = (answer) => {
+          if (gameState.answered) return;
+          const q = gameState.questions[gameState.currentQuestion];
+          if (!q) return;
+          if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+          const isCorrect  = answer === q.correctAnswer;
+          const timeBonus  = settings.timerEnabled ? Math.floor(gameState.timeLeft * 10) : 0;
+          const points     = isCorrect ? 100 + timeBonus : 0;
+          if (!isCorrect) setStats(s => ({ ...s, wrongVerbs: [...s.wrongVerbs, q.verb] }));
+          setGameState(p => ({
+            ...p, answered: true, selectedAnswer: answer, score: p.score + points,
+            correctAnswers: p.correctAnswers + (isCorrect ? 1 : 0),
+            wrongAnswers:   p.wrongAnswers   + (isCorrect ? 0 : 1)
+          }));
+        };
+
+        const nextQuestion = () => {
+          if (gameState.currentQuestion < gameState.questions.length - 1) {
+            setGameState(p => ({ ...p, currentQuestion: p.currentQuestion + 1, timeLeft: 30, answered: false, selectedAnswer: null }));
+          } else {
+            setScreen('results');
+          }
+        };
+
+        // Keyboard shortcuts
+        useEffect(() => {
+          const handler = (e) => {
+            if (screen !== 'game') return;
+            const q = gameState.questions[gameState.currentQuestion];
+            if (!q) return;
+            if (!gameState.answered) {
+              if (e.key === '1') handleAnswer(q.answers[0]);
+              else if (e.key === '2') handleAnswer(q.answers[1]);
+              else if (e.key === '3') handleAnswer(q.answers[2]);
+              else if (e.key === '4') handleAnswer(q.answers[3]);
+            } else if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault(); nextQuestion();
+            }
+          };
+          window.addEventListener('keydown', handler);
+          return () => window.removeEventListener('keydown', handler);
+        }, [screen, gameState.answered, gameState.questions, gameState.currentQuestion]);
+
+        // ── Screens ────────────────────────────────────────────────────────────
+        const MenuScreen = () => (
+          <div className="h-screen bg-gradient-to-br from-purple-600 via-pink-500 to-red-500 flex items-center justify-center p-4 overflow-hidden">
+            <div className="max-w-2xl w-full">
+              <div className="text-center mb-8">
+                <h1 className="text-5xl md:text-6xl font-black text-white mb-3">¡VERBOS!</h1>
+                <p className="text-xl md:text-2xl text-white font-semibold">Изучай испанские глаголы в стиле Kahoot</p>
+              </div>
+              <div className="grid gap-3">
+                <button data-testid="btn-quick-round"
+                  onClick={() => { const s = {...settings, mode:'quick'}; setSettings(s); startGame('quick', s); }}
+                  className="bg-white rounded-2xl p-6 shadow-2xl hover:scale-105 transition-all duration-200 cursor-pointer">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Zap className="w-10 h-10 text-yellow-500" />
+                      <div className="text-left">
+                        <h3 className="text-xl font-bold text-gray-800">Быстрый раунд</h3>
+                        <p className="text-sm text-gray-600">10 вопросов</p>
+                      </div>
+                    </div>
+                    <Play className="w-6 h-6 text-purple-600" />
+                  </div>
+                </button>
+                <button data-testid="btn-full-practice"
+                  onClick={() => { const s = {...settings, mode:'full'}; setSettings(s); startGame('full', s); }}
+                  className="bg-white rounded-2xl p-6 shadow-2xl hover:scale-105 transition-all duration-200 cursor-pointer">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Trophy className="w-10 h-10 text-yellow-500" />
+                      <div className="text-left">
+                        <h3 className="text-xl font-bold text-gray-800">Полная практика</h3>
+                        <p className="text-sm text-gray-600">50 вопросов</p>
+                      </div>
+                    </div>
+                    <Play className="w-6 h-6 text-purple-600" />
+                  </div>
+                </button>
+                <button data-testid="btn-settings"
+                  onClick={() => setScreen('settings')}
+                  className="bg-white rounded-2xl p-6 shadow-2xl hover:scale-105 transition-all duration-200 cursor-pointer">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Settings className="w-10 h-10 text-blue-500" />
+                      <div className="text-left">
+                        <h3 className="text-xl font-bold text-gray-800">Настройки</h3>
+                        <p className="text-sm text-gray-600">Выбери времена и сложность</p>
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+
+        const SettingsScreen = () => (
+          <div className="h-screen bg-gradient-to-br from-blue-600 via-purple-500 to-pink-500 p-4 overflow-auto">
+            <div className="max-w-2xl mx-auto py-4">
+              <div className="bg-white rounded-2xl p-6 shadow-2xl">
+                <h2 className="text-3xl font-black text-gray-800 mb-6">⚙️ Настройки</h2>
+                {error && <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">{error}</div>}
+                <div className="space-y-5">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-800 mb-2">Времена глаголов:</h3>
+                    <div className="grid grid-cols-2 gap-2">
+                      {Object.entries(TENSES).map(([key, label]) => (
+                        <label key={key} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100">
+                          <input data-testid={`checkbox-tense-${key}`} type="checkbox"
+                            checked={settings.tenses.includes(key)}
+                            onChange={(e) => {
+                              setError('');
+                              setSettings(p => ({
+                                ...p, tenses: e.target.checked
+                                  ? [...p.tenses, key]
+                                  : p.tenses.filter(t => t !== key)
+                              }));
+                            }} className="w-4 h-4" />
+                          <span className="font-semibold text-gray-700 text-sm">{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-800 mb-2">Тип глаголов:</h3>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[{value:'all',label:'Все'},{value:'regular',label:'Регулярные'},{value:'irregular',label:'Нерегулярные'}].map(({value,label}) => (
+                        <button key={value} data-testid={`verb-type-${value}`}
+                          onClick={() => setSettings(p => ({...p, verbType: value}))}
+                          className={`p-2 rounded-lg font-semibold text-sm transition-all cursor-pointer ${settings.verbType === value ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="flex items-center justify-between p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100">
+                      <span className="text-lg font-bold text-gray-800">⏱️ Таймер</span>
+                      <input data-testid="checkbox-timer" type="checkbox"
+                        checked={settings.timerEnabled}
+                        onChange={(e) => setSettings(p => ({...p, timerEnabled: e.target.checked}))}
+                        className="w-5 h-5 cursor-pointer" />
+                    </label>
+                  </div>
+                </div>
+                <button data-testid="btn-back-settings"
+                  onClick={() => setScreen('menu')}
+                  className="w-full mt-6 bg-gradient-to-r from-purple-600 to-pink-600 text-white text-lg font-bold py-3 rounded-xl hover:scale-105 transition-transform cursor-pointer">
+                  ← Назад
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+
+        const GameScreen = () => {
+          const question = gameState.questions[gameState.currentQuestion];
+          if (!question) return null;
+          return (
+            <div className="h-screen bg-gradient-to-br from-purple-700 via-pink-600 to-red-600 flex flex-col overflow-hidden">
+              {/* Header */}
+              <div className="sticky top-0 z-10 bg-gradient-to-br from-purple-700 via-pink-600 to-red-600 px-4 pt-4 pb-2">
+                <div className="flex justify-between items-center mb-3">
+                  <button onClick={() => setScreen('menu')}
+                    className="bg-white/20 hover:bg-white/30 p-2 rounded-full transition-colors cursor-pointer" title="Выйти в меню">
+                    <X className="w-5 h-5 text-white" />
+                  </button>
+                  <div className="bg-white px-4 py-2 rounded-full shadow-lg">
+                    <span data-testid="question-counter" className="text-lg font-black text-gray-800">
+                      {gameState.currentQuestion + 1} / {gameState.questions.length}
+                    </span>
+                  </div>
+                  <div className="bg-white px-4 py-2 rounded-full shadow-lg">
+                    <span data-testid="score-display" className="text-lg font-black text-purple-600">
+                      {gameState.score} pts
+                    </span>
+                  </div>
+                </div>
+                {settings.timerEnabled && (
+                  <div data-testid="timer-progressbar" className="bg-white rounded-full h-3 overflow-hidden shadow-lg">
+                    <div className="h-full bg-gradient-to-r from-green-500 via-yellow-500 to-red-500 transition-all duration-100"
+                      style={{ width: `${(gameState.timeLeft / 30) * 100}%` }} />
+                  </div>
+                )}
+              </div>
+              {/* Content */}
+              <div className="flex-1 overflow-auto px-4 pb-4">
+                <div className="max-w-3xl mx-auto">
+                  <div className="bg-white rounded-2xl p-4 md:p-6 shadow-2xl mb-3">
+                    <div className="text-center">
+                      <div data-testid="question-verb" className="text-4xl md:text-5xl font-black text-purple-700 mb-2">
+                        {question.verb.toUpperCase()}
+                      </div>
+                      <div data-testid="question-translation" className="text-lg text-gray-600 mb-3">({question.meaning})</div>
+                      <div className="flex justify-center gap-2 text-base font-bold mb-3">
+                        <span data-testid="question-tense-badge" className="bg-blue-100 text-blue-800 px-4 py-1 rounded-full">{TENSES[question.tense]}</span>
+                        <span data-testid="question-person-badge" className="bg-green-100 text-green-800 px-4 py-1 rounded-full">{question.person}</span>
+                      </div>
+                      <div className="bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl p-4">
+                        <div data-testid="question-context-sentence" className="text-xl md:text-2xl font-bold text-gray-800">
+                          {question.sentence}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  {!gameState.answered ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {question.answers.map((answer, idx) => (
+                        <button key={idx} data-testid={`answer-option-${idx}`}
+                          onClick={() => handleAnswer(answer)} type="button"
+                          className={`${BUTTON_COLORS[idx]} text-white text-2xl md:text-3xl font-black py-8 md:py-10 rounded-xl shadow-xl transition-all duration-150 cursor-pointer`}>
+                          {answer}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="space-y-3 mb-20">
+                      <div data-testid="answer-result"
+                        className={`rounded-2xl p-6 shadow-2xl ${gameState.selectedAnswer === question.correctAnswer ? 'bg-green-500' : 'bg-red-500'}`}>
+                        <div className="text-center">
+                          <div className="text-5xl mb-3">{gameState.selectedAnswer === question.correctAnswer ? '✓' : '✗'}</div>
+                          <div className="text-2xl font-black text-white mb-2">
+                            {gameState.selectedAnswer === question.correctAnswer ? '¡CORRECTO!' : '¡INCORRECTO!'}
+                          </div>
+                          <div data-testid="correct-answer-text" className="text-xl text-white">
+                            Правильный ответ: <span className="font-black">{question.correctAnswer}</span>
+                          </div>
+                          {gameState.selectedAnswer === question.correctAnswer && settings.timerEnabled && (
+                            <div data-testid="speed-bonus" className="text-lg text-white mt-2">
+                              +{Math.floor(gameState.timeLeft * 10)} бонус за скорость! 🚀
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+              {gameState.answered && (
+                <div className="sticky bottom-0 bg-white/95 backdrop-blur p-4 shadow-2xl">
+                  <button data-testid="btn-siguiente" onClick={nextQuestion}
+                    className="w-full max-w-3xl mx-auto block bg-purple-700 hover:bg-purple-800 active:bg-purple-900 text-white text-xl font-black py-4 rounded-xl shadow-xl transition-colors cursor-pointer">
+                    {gameState.currentQuestion < gameState.questions.length - 1 ? 'Siguiente →' : 'Ver resultados'}
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        };
+
+        const ResultsScreen = () => {
+          const percentage = Math.round((gameState.correctAnswers / gameState.questions.length) * 100);
+          const totalTime  = Math.round((Date.now() - gameState.startTime) / 1000);
+          return (
+            <div className="h-screen bg-gradient-to-br from-green-600 via-blue-500 to-purple-600 p-4 overflow-auto">
+              <div className="max-w-2xl mx-auto py-4">
+                <div className="bg-white rounded-2xl p-6 shadow-2xl">
+                  <div className="text-center mb-6">
+                    <div className="text-6xl mb-3">{percentage >= 80 ? '🎉' : percentage >= 60 ? '👍' : '💪'}</div>
+                    <h2 className="text-4xl font-black text-gray-800 mb-2">
+                      {percentage >= 80 ? '¡EXCELENTE!' : percentage >= 60 ? '¡BIEN!' : '¡SIGUE PRACTICANDO!'}
+                    </h2>
+                    <div className="text-5xl font-black text-purple-600 mt-3">{gameState.score} puntos</div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 mb-6">
+                    <div className="bg-green-100 rounded-xl p-4 text-center">
+                      <div className="text-3xl font-black text-green-700">{gameState.correctAnswers}</div>
+                      <div className="text-sm font-semibold text-green-600">Correctas ✓</div>
+                    </div>
+                    <div className="bg-red-100 rounded-xl p-4 text-center">
+                      <div className="text-3xl font-black text-red-700">{gameState.wrongAnswers}</div>
+                      <div className="text-sm font-semibold text-red-600">Incorrectas ✗</div>
+                    </div>
+                    <div className="bg-blue-100 rounded-xl p-4 text-center">
+                      <div className="text-3xl font-black text-blue-700">{percentage}%</div>
+                      <div className="text-sm font-semibold text-blue-600">Precisión</div>
+                    </div>
+                    <div className="bg-purple-100 rounded-xl p-4 text-center">
+                      <div className="text-3xl font-black text-purple-700">{totalTime}s</div>
+                      <div className="text-sm font-semibold text-purple-600">Tiempo total</div>
+                    </div>
+                  </div>
+                  {stats.wrongVerbs.length > 0 && (
+                    <div className="bg-yellow-50 rounded-xl p-4 mb-6">
+                      <h3 className="text-lg font-bold text-gray-800 mb-2">📚 Глаголы для повторения:</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {[...new Set(stats.wrongVerbs)].map((verb, idx) => (
+                          <span key={idx} className="bg-yellow-200 text-yellow-800 px-3 py-1 rounded-full font-semibold text-sm">{verb}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="grid gap-3">
+                    <button onClick={() => startGame(settings.mode)}
+                      className="bg-gradient-to-r from-purple-600 to-pink-600 text-white text-lg font-bold py-3 rounded-xl hover:scale-105 transition-transform flex items-center justify-center gap-2 cursor-pointer">
+                      <RotateCcw className="w-5 h-5" />
+                      Играть снова
+                    </button>
+                    <button onClick={() => setScreen('menu')}
+                      className="bg-gray-200 text-gray-800 text-lg font-bold py-3 rounded-xl hover:scale-105 transition-transform cursor-pointer">
+                      ← Главное меню
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        return (
+          <div className="w-full h-full">
+            {screen === 'menu'     && <MenuScreen />}
+            {screen === 'settings' && <SettingsScreen />}
+            {screen === 'game'     && <GameScreen />}
+            {screen === 'results'  && <ResultsScreen />}
+          </div>
+        );
+      };
+
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(<SpanishVerbApp />);
+    </script>
+  </body>
+</html>
